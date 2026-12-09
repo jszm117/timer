@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classroom Exam Countdown Timer</title>
+  <style>
+    :root {
+      --bg-app: #e8f0fe;
+      --bg-bar: #0f294a;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f6fd;
+      --blue-primary: #1a56db;
+      --blue-hover: #1e40af;
+      --blue-border: #c3d9f8;
+      --text-main: #0a1e3c;
+      --text-muted: #476282;
+      --green-btn: #0d9488;
+      --green-hover: #0f766e;
+      --amber-bg: #fffbeb;
+      --amber-border: #f59e0b;
+      --amber-text: #92400e;
+      --orange-bg: #fff7ed;
+      --orange-border: #ea580c;
+      --orange-text: #9a3412;
+      --red-bg: #fef2f2;
+      --red-border: #dc2626;
+      --red-text: #991b1b;
+      --shadow-card: 0 6px 20px rgba(15, 41, 74, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans HK", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Collapsible Utility Bar */
+    .top-bar-wrapper {
+      position: relative;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .top-bar {
+      background: var(--bg-bar);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      transition: all 0.25s ease;
+    }
+
+    .top-bar.collapsed {
+      display: none;
+    }
+
+    .clock-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .app-brand {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #93c5fd;
+      text-transform: uppercase;
+    }
+
+    .live-clock {
+      font-size: 1.65rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .utility-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, transform 0.08s ease;
+      font-family: inherit;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-bar {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-bar:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-bar.active-toggle {
+      background: #2563eb;
+      border-color: #60a5fa;
+    }
+
+    .btn-primary {
+      background: var(--blue-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-hover);
+    }
+
+    .btn-start-all {
+      background: var(--green-btn);
+      color: #ffffff;
+    }
+
+    .btn-start-all:hover {
+      background: var(--green-hover);
+    }
+
+    .collapse-tab {
+      position: absolute;
+      right: 16px;
+      top: 100%;
+      background: var(--bg-bar);
+      color: #cbd5e1;
+      border: none;
+      border-radius: 0 0 8px 8px;
+      padding: 3px 14px 5px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
+      opacity: 0.85;
+      transition: opacity 0.15s;
+    }
+
+    .collapse-tab:hover {
+      opacity: 1;
+      color: #ffffff;
+    }
+
+    /* Dynamic Even Multi-Timer Grid */
+    .timers-grid {
+      flex: 1;
+      display: grid;
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+      width: 100%;
+    }
+
+    .timers-grid[data-count="1"] {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+
+    .timers-grid[data-count="2"] {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: 1fr;
+    }
+
+    .timers-grid[data-count="3"],
+    .timers-grid[data-count="4"] {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+
+    .timers-grid[data-count="5"],
+    .timers-grid[data-count="6"] {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+
+    .timers-grid[data-count="7"],
+    .timers-grid[data-count="8"],
+    .timers-grid[data-count="9"] {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+    }
+
+    @media (max-width: 768px) {
+      .timers-grid[data-count="2"] {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(2, 1fr);
+      }
+    }
+
+    /* Individual Timer Card */
+    .timer-card {
+      container-type: size;
+      background: var(--bg-card);
+      border: 3px solid var(--blue-border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 2cqh, 24px) clamp(14px, 2.5cqw, 30px);
+      min-height: 0;
+      min-width: 0;
+      position: relative;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+      overflow: hidden;
+    }
+
+    /* Visual Warning Cues */
+    .timer-card.cue-15m {
+      background-color: var(--amber-bg);
+      border-color: var(--amber-border);
+    }
+
+    .timer-card.cue-5m {
+      background-color: var(--orange-bg);
+      border-color: var(--orange-border);
+      border-width: 4px;
+    }
+
+    .timer-card.cue-ended {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      border-width: 5px;
+      animation: pulseAlert 1.6s infinite ease-in-out;
+    }
+
+    @keyframes pulseAlert {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+      50% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+    }
+
+    /* Card Header: Subject & Status Badge */
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .subject-input {
+      flex: 1;
+      min-width: 0;
+      font-size: clamp(1.25rem, min(4.2cqw, 8cqh), 3.4rem);
+      font-weight: 800;
+      color: var(--text-main);
+      background: transparent;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 2px 8px;
+      margin-left: -8px;
+      font-family: inherit;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .subject-input:hover,
+    .subject-input:focus {
+      border-color: var(--blue-border);
+      background: rgba(255, 255, 255, 0.8);
+      outline: none;
+    }
+
+    .presentation-mode .subject-input {
+      text-align: center;
+      margin-left: 0;
+      pointer-events: none;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      font-size: clamp(0.75rem, min(2cqw, 3.8cqh), 1.25rem);
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .pill-ready { background: #e0ebff; color: #1e40af; }
+    .pill-running { background: #dcfce7; color: #166534; }
+    .pill-paused { background: #fef3c7; color: #92400e; }
+    .pill-15m { background: #fde68a; color: var(--amber-text); }
+    .pill-5m { background: #fed7aa; color: var(--orange-text); }
+    .pill-ended { background: #dc2626; color: #ffffff; }
+
+    .btn-delete {
+      background: transparent;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      width: 32px;
+      height: 32px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-delete:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+
+    /* Center Display: Extra-Large Digits & Start/End Times */
+    .card-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      margin: 4px 0;
+    }
+
+    .countdown-digits {
+      font-size: clamp(2.8rem, min(19cqw, 37cqh), 17rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--text-main);
+      user-select: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .presentation-mode .countdown-digits {
+      font-size: clamp(3.5rem, min(21cqw, 52cqh), 22rem);
+    }
+
+    .cue-15m .countdown-digits { color: #78350f; }
+    .cue-5m .countdown-digits { color: #9a3412; }
+    .cue-ended .countdown-digits { color: #b91c1c; }
+
+    .exam-times-bar {
+      margin-top: clamp(6px, 2cqh, 18px);
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: clamp(12px, 2.5cqw, 32px);
+      background: var(--bg-subtle);
+      border: 1px solid var(--blue-border);
+      padding: clamp(4px, 1cqh, 10px) clamp(14px, 2.5cqw, 28px);
+      border-radius: 999px;
+      font-size: clamp(0.9rem, min(2.8cqw, 5.5cqh), 2.1rem);
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .exam-times-bar strong {
+      color: var(--text-main);
+      font-weight: 800;
+    }
+
+    /* Card Bottom Controls & Settings */
+    .card-controls-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 8px;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .primary-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-card-start {
+      background: var(--blue-primary);
+      color: #ffffff;
+      padding: 7px 16px;
+      font-size: 0.95rem;
+    }
+
+    .btn-card-start:hover {
+      background: var(--blue-hover);
+    }
+
+    .btn-card-pause {
+      background: #d97706;
+      color: #ffffff;
+      padding: 7px 16px;
+      font-size: 0.95rem;
+    }
+
+    .btn-card-pause:hover {
+      background: #b45309;
+    }
+
+    .btn-card-reset {
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 7px 12px;
+      font-size: 0.9rem;
+    }
+
+    .btn-card-reset:hover {
+      background: #cbd5e1;
+    }
+
+    /* Duration Inputs & Presets */
+    .time-inputs-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .num-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--blue-border);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .num-field input {
+      width: 40px;
+      border: none;
+      background: transparent;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text-main);
+      text-align: center;
+      font-family: inherit;
+    }
+
+    .num-field input:focus {
+      outline: none;
+    }
+
+    .num-field input:disabled {
+      opacity: 0.5;
+    }
+
+    .presets-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .btn-preset {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-preset:hover:not(:disabled) {
+      background: #dbeafe;
+    }
+
+    .btn-preset:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Voice & Announcement Bar */
+    .voice-settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--bg-subtle);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+
+    .lang-select-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .lang-select {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--blue-border);
+      background: #ffffff;
+      font-weight: 700;
+      color: var(--text-main);
+      font-size: 0.82rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .toggles-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .chk-label input {
+      accent-color: var(--blue-primary);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Presentation Mode Hiding */
+    .presentation-mode .card-controls-area,
+    .presentation-mode .btn-delete {
+      display: none !important;
+    }
+
+    .presentation-mode .card-header {
+      justify-content: center;
+      position: relative;
+    }
+
+    .presentation-mode .header-right {
+      position: absolute;
+      right: 0;
+    }
+
+    /* Confirmation & Test Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 30, 60, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      border: 2px solid var(--blue-border);
+    }
+
+    .modal-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    .modal-desc {
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Collapsible Utility Bar -->
+    <div class="top-bar-wrapper">
+      <header class="top-bar" id="topBar">
+        <div class="clock-group">
+          <span class="app-brand">Exam Timer</span>
+          <span class="live-clock" id="liveClock">--:--:--</span>
+        </div>
+
+        <div class="utility-actions">
+          <button class="btn btn-start-all" id="btnStartPauseAll" onclick="toggleStartPauseAll()">
+            Start All
+          </button>
+          <button class="btn btn-primary" onclick="addTimer()">
+            + Add Timer
+          </button>
+          <button class="btn btn-bar" id="btnPresentation" onclick="togglePresentationMode()">
+            Presentation Mode
+          </button>
+          <button class="btn btn-bar" onclick="openTestAudioModal()">
+            Test Voice &amp; Alarm
+          </button>
+          <button class="btn btn-bar" id="btnFullscreen" onclick="toggleFullscreen()">
+            Fullscreen
+          </button>
+        </div>
+      </header>
+      <button class="collapse-tab" id="collapseTab" onclick="toggleTopBar()">
+        Hide Top Bar ▲
+      </button>
+    </div>
+
+    <!-- Multi-Timer Even Grid -->
+    <main class="timers-grid" id="timersGrid" data-count="1"></main>
+  </div>
+
+  <!-- Confirmation Modal (Reset / Delete) -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box">
+      <div class="modal-title" id="confirmTitle">Confirm Reset</div>
+      <div class="modal-desc" id="confirmDesc">Are you sure you want to reset this timer?</div>
+      <div class="modal-actions">
+        <button class="btn btn-card-reset" onclick="closeConfirmModal()">Cancel</button>
+        <button class="btn btn-danger" id="confirmActionBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio & Voice Test Modal -->
+  <div class="modal-backdrop" id="testAudioModal">
+    <div class="modal-box">
+      <div class="modal-title">Test Classroom Speakers</div>
+      <div class="modal-desc">
+        Click below to test the Web Audio alarm chime and built-in browser voices before the exam begins.
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+        <button class="btn btn-primary" onclick="runSpeakerTest('yue')">
+          Test Alarm Chime + Cantonese (粵語)
+        </button>
+        <button class="btn btn-primary" onclick="runSpeakerTest('en')">
+          Test Alarm Chime + English
+        </button>
+        <button class="btn btn-card-reset" onclick="playAlarmChime()">
+          Test Alarm Chime Only
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-card-reset" onclick="stopAllAudioAndCloseTest()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. ANNOUNCEMENT SCRIPTS
+    // ==========================================
+    const MESSAGES = {
+      yue: {
+        min15: "考試時間尚餘15分鐘。",
+        min5: "考試時間尚餘5分鐘。檢查試卷、答案紙及所有補充答題紙是否已填上考生姓名、班別及班號。請將不要的字句及圖形劃去。考試終結時，宣布停筆後，考生一概不得書寫。",
+        ended: "考試現已終結，立即停筆。",
+        test: "語音及鐘聲測試正常。祝各位同學考試順利。"
+      },
+      en: {
+        min15: "You have 15 minutes left.",
+        min5: "You have 5 minutes left. Make sure that you have written your name, class, and class number on the question paper and answer sheet. Cross out any unwanted materials. You will not be allowed to write anything after the 'Time is up' announcement.",
+        ended: "Time is up. Put down your pens.",
+        test: "Classroom alarm chime and voice announcement test successful."
+      }
+    };
+
+    const PRESETS_MINUTES = [
+      { label: "30m", mins: 30 },
+      { label: "45m", mins: 45 },
+      { label: "60m", mins: 60 },
+      { label: "75m", mins: 75 },
+      { label: "90m", mins: 90 },
+      { label: "120m", mins: 120 },
+      { label: "2h 15m", mins: 135 }
+    ];
+
+    // ==========================================
+    // 2. AUDIO & SPEECH QUEUE ENGINE
+    // ==========================================
+    let audioCtx = null;
+    let availableVoices = [];
+    let announcementQueue = Promise.resolve();
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      availableVoices = window.speechSynthesis.getVoices();
+    }
+
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function selectBestVoice(langCode) {
+      if (!availableVoices.length) loadVoices();
+      if (!availableVoices.length) return null;
+
+      if (langCode === "yue") {
+        // Priority 1: Hong Kong Cantonese (zh-HK or yue-HK)
+        let v = availableVoices.find(voice =>
+          /^(zh[-_]HK|yue)/i.test(voice.lang) ||
+          /cantonese|hong kong|粵語|香港/i.test(voice.name)
+        );
+        if (v) return v;
+        // Priority 2: zh-TW fallback
+        v = availableVoices.find(voice => /^zh[-_]TW/i.test(voice.lang));
+        if (v) return v;
+        // Priority 3: Any Chinese voice
+        return availableVoices.find(voice => /^zh/i.test(voice.lang)) || null;
+      } else {
+        // Priority 1: Clear UK or US English voice
+        let v = availableVoices.find(voice => /^en[-_](GB|US)/i.test(voice.lang) && /natural|google|microsoft|daniel|serena|samantha/i.test(voice.name));
+        if (v) return v;
+        v = availableVoices.find(voice => /^en[-_](GB|US)/i.test(voice.lang));
+        if (v) return v;
+        return availableVoices.find(voice => /^en/i.test(voice.lang)) || null;
+      }
+    }
+
+    // Plays a clear two-tone school bell chime and resolves ONLY after the sound finishes
+    function playAlarmChime() {
+      return new Promise((resolve) => {
+        try {
+          ensureAudioContext();
+          if (!audioCtx) {
+            resolve();
+            return;
+          }
+
+          const now = audioCtx.currentTime;
+          // Three clear bell strikes (Ding-Dong, Ding-Dong)
+          const notes = [
+            { freq: 783.99, start: 0.0, dur: 0.65 },  // G5
+            { freq: 659.25, start: 0.55, dur: 0.85 }, // E5
+            { freq: 783.99, start: 1.45, dur: 0.65 }, // G5
+            { freq: 523.25, start: 2.0, dur: 1.15 }   // C5
+          ];
+
+          notes.forEach(n => {
+            const osc = audioCtx.createOscillator();
+            const overtone = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const overtoneGain = audioCtx.createGain();
+
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+            overtone.type = "triangle";
+            overtone.frequency.setValueAtTime(n.freq * 2, now + n.start);
+
+            gain.gain.setValueAtTime(0.001, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.42, now + n.start + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.start + n.dur);
+
+            overtoneGain.gain.setValueAtTime(0.001, now + n.start);
+            overtoneGain.gain.exponentialRampToValueAtTime(0.1, now + n.start + 0.02);
+            overtoneGain.gain.exponentialRampToValueAtTime(0.0005, now + n.start + n.dur * 0.6);
+
+            osc.connect(gain);
+            overtone.connect(overtoneGain);
+            gain.connect(audioCtx.destination);
+            overtoneGain.connect(audioCtx.destination);
+
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.05);
+            overtone.start(now + n.start);
+            overtone.stop(now + n.start + n.dur + 0.05);
+          });
+
+          setTimeout(resolve, 3250);
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    function speakMessage(text, langCode) {
+      return new Promise((resolve) => {
+        if (!("speechSynthesis" in window) || !text) {
+          resolve();
+          return;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        const chosenVoice = selectBestVoice(langCode);
+        if (chosenVoice) {
+          utterance.voice = chosenVoice;
+          utterance.lang = chosenVoice.lang;
+        } else {
+          utterance.lang = langCode === "yue" ? "zh-HK" : "en-GB";
+        }
+
+        utterance.rate = langCode === "yue" ? 0.94 : 0.95;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+
+        // Safety timeout in case browser speech engine hangs
+        const estTimeoutMs = Math.max(8000, text.length * 320);
+        const safetyTimer = setTimeout(() => {
+          resolve();
+        }, estTimeoutMs);
+
+        utterance.onend = () => {
+          clearTimeout(safetyTimer);
+          setTimeout(resolve, 250);
+        };
+
+        utterance.onerror = () => {
+          clearTimeout(safetyTimer);
+          resolve();
+        };
+
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+
+    // Enqueues chime + voice sequentially so alarm never cuts off speech and multiple timers never collide
+    function enqueueAnnouncement({ playChime, text, lang }) {
+      announcementQueue = announcementQueue.then(async () => {
+        if (playChime) {
+          await playAlarmChime();
+        }
+        if (text && lang !== "off") {
+          await speakMessage(text, lang);
+        }
+      }).catch(() => {});
+    }
+
+    // ==========================================
+    // 3. STATE & TIMER MODEL
+    // ==========================================
+    let timers = [];
+    let nextTimerId = 1;
+    let presentationMode = false;
+    let topBarCollapsed = false;
+    let pendingConfirmCallback = null;
+    let wakeLockSentinel = null;
+
+    function createTimerObject(index) {
+      const defaultDurationMs = 60 * 60 * 1000; // 60 mins
+      return {
+        id: nextTimerId++,
+        subject: index === 1 ? "Mathematics Paper 1" : `Exam Subject ${index}`,
+        durationHours: 1,
+        durationMinutes: 0,
+        totalMs: defaultDurationMs,
+        remainingMs: defaultDurationMs,
+        status: "idle", // 'idle' | 'running' | 'paused' | 'ended'
+        startedAtTimestamp: null, // First start Date.now()
+        targetEndTimestamp: null, // Dynamic end Date.now()
+        language: "yue", // 'yue' | 'en' | 'off'
+        remind15: true,
+        remind5: true,
+        alarmEnd: true,
+        announced15: false,
+        announced5: false,
+        announcedEnd: false
+      };
+    }
+
+    // Sync announcement flags before starting so short timers don't misfire earlier milestones
+    function syncMilestoneFlagsForRemaining(timer) {
+      const FIFTEEN_MIN = 15 * 60 * 1000;
+      const FIVE_MIN = 5 * 60 * 1000;
+      timer.announced15 = timer.remainingMs <= FIFTEEN_MIN;
+      timer.announced5 = timer.remainingMs <= FIVE_MIN;
+      timer.announcedEnd = timer.remainingMs <= 0;
+    }
+
+    // ==========================================
+    // 4. FORMATTING HELPERS
+    // ==========================================
+    function formatCountdown(ms) {
+      const totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
+      const hrs = Math.floor(totalSeconds / 3600);
+      const mins = Math.floor((totalSeconds % 3600) / 60);
+      const secs = totalSeconds % 60;
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    }
+
+    function formatClockTime(timestampMs, includeSeconds = false) {
+      if (!timestampMs) return "--:--";
+      const d = new Date(timestampMs);
+      const pad = (n) => String(n).padStart(2, "0");
+      const hh = pad(d.getHours());
+      const mm = pad(d.getMinutes());
+      const ss = pad(d.getSeconds());
+      return includeSeconds ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
+    }
+
+    function getVisualCueClass(timer) {
+      if (timer.status === "ended" || (timer.remainingMs <= 0 && timer.startedAtTimestamp)) {
+        return "cue-ended";
+      }
+      if (timer.startedAtTimestamp && timer.remainingMs <= 5 * 60 * 1000) {
+        return "cue-5m";
+      }
+      if (timer.startedAtTimestamp && timer.remainingMs <= 15 * 60 * 1000) {
+        return "cue-15m";
+      }
+      return "";
+    }
+
+    function getStatusBadgeInfo(timer) {
+      if (timer.status === "ended") return { text: "Time's Up", cls: "pill-ended" };
+      if (timer.status === "paused") return { text: "Paused", cls: "pill-paused" };
+      if (timer.status === "running") {
+        if (timer.remainingMs <= 5 * 60 * 1000) return { text: "Final 5 Mins", cls: "pill-5m" };
+        if (timer.remainingMs <= 15 * 60 * 1000) return { text: "15 Mins Left", cls: "pill-15m" };
+        return { text: "In Progress", cls: "pill-running" };
+      }
+      return { text: "Ready", cls: "pill-ready" };
+    }
+
+    function getStartEndDisplayHTML(timer) {
+      const now = Date.now();
+      if (timer.status === "idle") {
+        const projEnd = now + timer.remainingMs;
+        return `<span>Projected Start: <strong>${formatClockTime(now)}</strong></span>
+                <span>End: <strong>${formatClockTime(projEnd)}</strong></span>`;
+      }
+      if (timer.status === "running") {
+        return `<span>Start: <strong>${formatClockTime(timer.startedAtTimestamp)}</strong></span>
+                <span>End: <strong>${formatClockTime(timer.targetEndTimestamp)}</strong></span>`;
+      }
+      if (timer.status === "paused") {
+        const updatedEnd = now + timer.remainingMs;
+        return `<span>Start: <strong>${formatClockTime(timer.startedAtTimestamp)}</strong></span>
+                <span>Updated End: <strong>${formatClockTime(updatedEnd)}</strong></span>`;
+      }
+      // Ended
+      return `<span>Start: <strong>${formatClockTime(timer.startedAtTimestamp)}</strong></span>
+              <span>Ended: <strong>${formatClockTime(timer.targetEndTimestamp)}</strong></span>`;
+    }
+
+    // ==========================================
+    // 5. DOM RENDERING & UPDATES
+    // ==========================================
+    function renderAllCards() {
+      const grid = document.getElementById("timersGrid");
+      const gridCount = Math.min(timers.length, 9);
+      grid.setAttribute("data-count", String(gridCount));
+
+      grid.innerHTML = timers.map(t => {
+        const isEditableDuration = t.status === "idle";
+        const badge = getStatusBadgeInfo(t);
+        const cueClass = getVisualCueClass(t);
+
+        let mainBtnHTML = "";
+        if (t.status === "running") {
+          mainBtnHTML = `<button class="btn btn-card-pause" onclick="pauseTimer(${t.id})">Pause</button>`;
+        } else if (t.status === "paused") {
+          mainBtnHTML = `<button class="btn btn-card-start" onclick="startTimer(${t.id})">Resume</button>`;
+        } else if (t.status === "idle") {
+          mainBtnHTML = `<button class="btn btn-card-start" onclick="startTimer(${t.id})">Start</button>`;
+        } else {
+          mainBtnHTML = `<button class="btn btn-card-start" disabled style="opacity:0.5;cursor:not-allowed;">Finished</button>`;
+        }
+
+        const presetsHTML = PRESETS_MINUTES.map(p =>
+          `<button class="btn-preset" ${!isEditableDuration ? "disabled" : ""} onclick="applyPreset(${t.id}, ${p.mins})">${p.label}</button>`
+        ).join("");
+
+        return `
+          <section class="timer-card ${cueClass}" id="card-${t.id}">
+            <div class="card-header">
+              <input
+                type="text"
+                class="subject-input"
+                value="${escapeHtml(t.subject)}"
+                aria-label="Subject Name"
+                onchange="updateSubject(${t.id}, this.value)"
+                oninput="updateSubjectSilent(${t.id}, this.value)"
+              />
+              <div class="header-right">
+                <span class="status-pill ${badge.cls}" id="badge-${t.id}">${badge.text}</span>
+                ${timers.length > 1 ? `<button class="btn-delete" title="Delete Timer" onclick="confirmDeleteTimer(${t.id})">✕</button>` : ""}
+              </div>
+            </div>
+
+            <div class="card-center">
+              <div class="countdown-digits" id="digits-${t.id}">${formatCountdown(t.remainingMs)}</div>
+              <div class="exam-times-bar" id="times-${t.id}">
+                ${getStartEndDisplayHTML(t)}
+              </div>
+            </div>
+
+            <div class="card-controls-area">
+              <div class="controls-row">
+                <div class="primary-btns" id="btn-group-${t.id}">
+                  ${mainBtnHTML}
+                  <button class="btn btn-card-reset" onclick="confirmResetTimer(${t.id})">Reset</button>
+                </div>
+
+                <div class="time-inputs-group">
+                  <label class="num-field">
+                    <input
+                      type="number"
+                      min="0"
+                      max="12"
+                      value="${t.durationHours}"
+                      ${!isEditableDuration ? "disabled" : ""}
+                      onchange="updateCustomDuration(${t.id}, 'h', this.value)"
+                    /> hr
+                  </label>
+                  <label class="num-field">
+                    <input
+                      type="number"
+                      min="0"
+                      max="59"
+                      value="${t.durationMinutes}"
+                      ${!isEditableDuration ? "disabled" : ""}
+                      onchange="updateCustomDuration(${t.id}, 'm', this.value)"
+                    /> min
+                  </label>
+                  <div class="presets-group">
+                    ${presetsHTML}
+                  </div>
+                </div>
+              </div>
+
+              <div class="voice-settings-row">
+                <div class="lang-select-wrap">
+                  <span>Voice:</span>
+                  <select class="lang-select" onchange="updateVoiceSetting(${t.id}, 'language', this.value)">
+                    <option value="yue" ${t.language === "yue" ? "selected" : ""}>Cantonese (粵語)</option>
+                    <option value="en" ${t.language === "en" ? "selected" : ""}>English</option>
+                    <option value="off" ${t.language === "off" ? "selected" : ""}>Voice Off</option>
+                  </select>
+                </div>
+
+                <div class="toggles-wrap">
+                  <label class="chk-label">
+                    <input type="checkbox" ${t.remind15 ? "checked" : ""} onchange="updateVoiceSetting(${t.id}, 'remind15', this.checked)" />
+                    15-Min Reminder
+                  </label>
+                  <label class="chk-label">
+                    <input type="checkbox" ${t.remind5 ? "checked" : ""} onchange="updateVoiceSetting(${t.id}, 'remind5', this.checked)" />
+                    5-Min Reminder
+                  </label>
+                  <label class="chk-label">
+                    <input type="checkbox" ${t.alarmEnd ? "checked" : ""} onchange="updateVoiceSetting(${t.id}, 'alarmEnd', this.checked)" />
+                    Time's Up Alarm &amp; Voice
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      }).join("");
+
+      updateGlobalStartPauseButton();
+    }
+
+    // Fast tick DOM updater so inputs don't lose focus during live countdown
+    function fastUpdateCardDisplay(t) {
+      const cardEl = document.getElementById(`card-${t.id}`);
+      const digitsEl = document.getElementById(`digits-${t.id}`);
+      const timesEl = document.getElementById(`times-${t.id}`);
+      const badgeEl = document.getElementById(`badge-${t.id}`);
+
+      if (!cardEl || !digitsEl || !timesEl || !badgeEl) return;
+
+      digitsEl.textContent = formatCountdown(t.remainingMs);
+      timesEl.innerHTML = getStartEndDisplayHTML(t);
+
+      const cueClass = getVisualCueClass(t);
+      cardEl.className = `timer-card ${cueClass}`.trim();
+
+      const badge = getStatusBadgeInfo(t);
+      badgeEl.className = `status-pill ${badge.cls}`;
+      badgeEl.textContent = badge.text;
+    }
+
+    function updateGlobalStartPauseButton() {
+      const btn = document.getElementById("btnStartPauseAll");
+      const anyRunning = timers.some(t => t.status === "running");
+      if (anyRunning) {
+        btn.textContent = "Pause All";
+        btn.style.background = "#d97706";
+      } else {
+        btn.textContent = "Start All";
+        btn.style.background = "";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    // ==========================================
+    // 6. TIMER CONTROLS & ACTIONS
+    // ==========================================
+    function addTimer() {
+      if (timers.length >= 9) {
+        alert("Maximum of 9 simultaneous timers reached for whiteboard visibility.");
+        return;
+      }
+      timers.push(createTimerObject(timers.length + 1));
+      renderAllCards();
+    }
+
+    function updateSubjectSilent(id, val) {
+      const t = timers.find(item => item.id === id);
+      if (t) t.subject = val;
+    }
+
+    function updateSubject(id, val) {
+      const t = timers.find(item => item.id === id);
+      if (t) t.subject = val.trim() || "Exam Subject";
+    }
+
+    function updateCustomDuration(id, unit, rawVal) {
+      const t = timers.find(item => item.id === id);
+      if (!t || t.status !== "idle") return;
+
+      let num = parseInt(rawVal, 10);
+      if (isNaN(num) || num < 0) num = 0;
+
+      if (unit === "h") {
+        t.durationHours = Math.min(12, num);
+      } else {
+        t.durationMinutes = Math.min(59, num);
+      }
+
+      if (t.durationHours === 0 && t.durationMinutes === 0) {
+        t.durationMinutes = 1;
+      }
+
+      t.totalMs = (t.durationHours * 3600 + t.durationMinutes * 60) * 1000;
+      t.remainingMs = t.totalMs;
+      syncMilestoneFlagsForRemaining(t);
+      renderAllCards();
+    }
+
+    function applyPreset(id, totalMinutes) {
+      const t = timers.find(item => item.id === id);
+      if (!t || t.status !== "idle") return;
+
+      t.durationHours = Math.floor(totalMinutes / 60);
+      t.durationMinutes = totalMinutes % 60;
+      t.totalMs = totalMinutes * 60 * 1000;
+      t.remainingMs = t.totalMs;
+      syncMilestoneFlagsForRemaining(t);
+      renderAllCards();
+    }
+
+    function updateVoiceSetting(id, field, value) {
+      const t = timers.find(item => item.id === id);
+      if (!t) return;
+      t[field] = value;
+    }
+
+    function startTimer(id) {
+      ensureAudioContext();
+      requestScreenWakeLock();
+
+      const t = timers.find(item => item.id === id);
+      if (!t || t.status === "running" || t.remainingMs <= 0) return;
+
+      const now = Date.now();
+      if (t.status === "idle") {
+        t.startedAtTimestamp = now;
+        syncMilestoneFlagsForRemaining(t);
+      }
+      t.targetEndTimestamp = now + t.remainingMs;
+      t.status = "running";
+      renderAllCards();
+    }
+
+    function pauseTimer(id) {
+      const t = timers.find(item => item.id === id);
+      if (!t || t.status !== "running") return;
+
+      t.remainingMs = Math.max(0, t.targetEndTimestamp - Date.now());
+      t.status = "paused";
+      renderAllCards();
+    }
+
+    function toggleStartPauseAll() {
+      ensureAudioContext();
+      requestScreenWakeLock();
+
+      const anyRunning = timers.some(t => t.status === "running");
+      const now = Date.now();
+
+      if (anyRunning) {
+        timers.forEach(t => {
+          if (t.status === "running") {
+            t.remainingMs = Math.max(0, t.targetEndTimestamp - now);
+            t.status = "paused";
+          }
+        });
+      } else {
+        timers.forEach(t => {
+          if ((t.status === "idle" || t.status === "paused") && t.remainingMs > 0) {
+            if (t.status === "idle") {
+              t.startedAtTimestamp = now;
+              syncMilestoneFlagsForRemaining(t);
+            }
+            t.targetEndTimestamp = now + t.remainingMs;
+            t.status = "running";
+          }
+        });
+      }
+      renderAllCards();
+    }
+
+    function confirmResetTimer(id) {
+      const t = timers.find(item => item.id === id);
+      if (!t) return;
+
+      openConfirmModal(
+        "Reset Exam Timer?",
+        `Reset "${t.subject}" back to ${t.durationHours}h ${t.durationMinutes}m? Current countdown progress will be cleared.`,
+        "Reset Timer",
+        () => {
+          t.status = "idle";
+          t.remainingMs = t.totalMs;
+          t.startedAtTimestamp = null;
+          t.targetEndTimestamp = null;
+          t.announced15 = false;
+          t.announced5 = false;
+          t.announcedEnd = false;
+          renderAllCards();
+        }
+      );
+    }
+
+    function confirmDeleteTimer(id) {
+      const t = timers.find(item => item.id === id);
+      if (!t || timers.length <= 1) return;
+
+      openConfirmModal(
+        "Delete Timer?",
+        `Remove "${t.subject}" from the whiteboard?`,
+        "Delete",
+        () => {
+          timers = timers.filter(item => item.id !== id);
+          renderAllCards();
+        }
+      );
+    }
+
+    // ==========================================
+    // 7. ACCURATE SYSTEM TIMESTAMP TICK LOOP
+    // ==========================================
+    function masterTick() {
+      const now = Date.now();
+
+      // Update live real-time clock
+      const clockEl = document.getElementById("liveClock");
+      if (clockEl) {
+        clockEl.textContent = formatClockTime(now, true);
+      }
+
+      const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+      const FIVE_MIN_MS = 5 * 60 * 1000;
+      let statusChanged = false;
+
+      timers.forEach(t => {
+        if (t.status === "running") {
+          t.remainingMs = Math.max(0, t.targetEndTimestamp - now);
+
+          // Check 15-Minute Reminder (fires once, never repeats on pause/resume)
+          if (!t.announced15 && t.remainingMs <= FIFTEEN_MIN_MS && t.remainingMs > FIVE_MIN_MS) {
+            t.announced15 = true;
+            if (t.remind15 && t.language !== "off") {
+              enqueueAnnouncement({
+                playChime: false,
+                text: MESSAGES[t.language].min15,
+                lang: t.language
+              });
+            }
+          }
+
+          // Check 5-Minute Reminder (fires once, never repeats on pause/resume)
+          if (!t.announced5 && t.remainingMs <= FIVE_MIN_MS && t.remainingMs > 0) {
+            t.announced5 = true;
+            t.announced15 = true;
+            if (t.remind5 && t.language !== "off") {
+              enqueueAnnouncement({
+                playChime: false,
+                text: MESSAGES[t.language].min5,
+                lang: t.language
+              });
+            }
+          }
+
+          // Check Time's Up (00:00:00)
+          if (t.remainingMs <= 0) {
+            t.remainingMs = 0;
+            t.status = "ended";
+            statusChanged = true;
+
+            if (!t.announcedEnd) {
+              t.announcedEnd = true;
+              t.announced5 = true;
+              t.announced15 = true;
+
+              if (t.alarmEnd) {
+                enqueueAnnouncement({
+                  playChime: true,
+                  text: t.language !== "off" ? MESSAGES[t.language].ended : "",
+                  lang: t.language
+                });
+              }
+            }
+          }
+
+          fastUpdateCardDisplay(t);
+        } else if (t.status === "idle" || t.status === "paused") {
+          // Keep projected/updated End Time synchronized with real-time clock
+          const timesEl = document.getElementById(`times-${t.id}`);
+          if (timesEl) {
+            timesEl.innerHTML = getStartEndDisplayHTML(t);
+          }
+        }
+      });
+
+      if (statusChanged) {
+        renderAllCards();
+      }
+    }
+
+    // ==========================================
+    // 8. UI MODES, MODALS & WAKE LOCK
+    // ==========================================
+    function togglePresentationMode() {
+      presentationMode = !presentationMode;
+      const shell = document.getElementById("appShell");
+      const btn = document.getElementById("btnPresentation");
+
+      shell.classList.toggle("presentation-mode", presentationMode);
+      btn.classList.toggle("active-toggle", presentationMode);
+      btn.textContent = presentationMode ? "Exit Presentation Mode" : "Presentation Mode";
+    }
+
+    function toggleTopBar() {
+      topBarCollapsed = !topBarCollapsed;
+      const bar = document.getElementById("topBar");
+      const tab = document.getElementById("collapseTab");
+      bar.classList.toggle("collapsed", topBarCollapsed);
+      tab.textContent = topBarCollapsed ? "Show Top Bar ▼" : "Hide Top Bar ▲";
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      const btn = document.getElementById("btnFullscreen");
+      if (btn) {
+        btn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+      }
+    });
+
+    function openConfirmModal(title, desc, actionText, onConfirm) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmDesc").textContent = desc;
+      const actionBtn = document.getElementById("confirmActionBtn");
+      actionBtn.textContent = actionText;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById("confirmModal").classList.add("open");
+    }
+
+    function closeConfirmModal() {
+      document.getElementById("confirmModal").classList.remove("open");
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById("confirmActionBtn").addEventListener("click", () => {
+      if (typeof pendingConfirmCallback === "function") {
+        pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    function openTestAudioModal() {
+      ensureAudioContext();
+      document.getElementById("testAudioModal").classList.add("open");
+    }
+
+    function stopAllAudioAndCloseTest() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      document.getElementById("testAudioModal").classList.remove("open");
+    }
+
+    function runSpeakerTest(langCode) {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      enqueueAnnouncement({
+        playChime: true,
+        text: MESSAGES[langCode].test,
+        lang: langCode
+      });
+    }
+
+    async function requestScreenWakeLock() {
+      if ("wakeLock" in navigator && !wakeLockSentinel) {
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => {
+            wakeLockSentinel = null;
+          });
+        } catch (err) {
+          // Silently ignore if browser policy blocks wake lock
+        }
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        masterTick();
+        if (timers.some(t => t.status === "running")) {
+          requestScreenWakeLock();
+        }
+      }
+    });
+
+    // ==========================================
+    // 9. INITIALIZE APPLICATION
+    // ==========================================
+    timers.push(createTimerObject(1));
+    renderAllCards();
+    masterTick();
+    setInterval(masterTick, 200);
+  </script>
+</body>
+</html>
